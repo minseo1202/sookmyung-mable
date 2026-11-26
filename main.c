@@ -59,6 +59,13 @@ static player_t* getPlayer(int idx)
 {
     return &player[idx];
 }
+
+// [추가 3] 교수님 방식: 보드 칸은 DB(LISTNO_NODE)에 객체로 저장 -> idx 번째 칸 정보를 꺼내는 도우미
+static char* nodeName(int idx)   { return smmObj_getBoardName(smmdb_getData(LISTNO_NODE, idx)); }
+static int   nodeType(int idx)   { return smmObj_getBoardType(smmdb_getData(LISTNO_NODE, idx)); }
+static int   nodeCredit(int idx) { return smmObj_getBoardCredit(smmdb_getData(LISTNO_NODE, idx)); }
+static int   nodeEnergy(int idx) { return smmObj_getBoardEnergy(smmdb_getData(LISTNO_NODE, idx)); }
+
 // ==============================================================================
 
 
@@ -207,7 +214,7 @@ void printPlayerStatus(void)
         printf(" %s - position:%i (%s), credit:%i, energy:%i%s\n",
                player[i].name,
                player[i].position,
-               smmObj_getBoardName(player[i].position),
+               nodeName(player[i].position),
                player[i].credit,
                player[i].energy,
                player[i].flag_experiment ? " [experiment]" : "");
@@ -232,7 +239,7 @@ void goForward(int player, int step)
     player_t *p = getPlayer(player);
     int i;
 
-    printf("  %s moves %i step(s) from %s\n", p->name, step, smmObj_getBoardName(p->position));
+    printf("  %s moves %i step(s) from %s\n", p->name, step, nodeName(p->position));
 
     for (i = 0; i < step; i++)
     {
@@ -240,8 +247,8 @@ void goForward(int player, int step)
 
         if (p->position == 0)
         {
-            p->energy += smmObj_getBoardEnergy(0);
-            printf("  %s passed home. energy +%i (now %i)\n", p->name, smmObj_getBoardEnergy(0), p->energy);
+            p->energy += nodeEnergy(0);
+            printf("  %s passed home. energy +%i (now %i)\n", p->name, nodeEnergy(0), p->energy);
 
             if (p->credit >= GRADUATE_CREDIT)
             {
@@ -259,8 +266,8 @@ static void doExperiment(int player)
     player_t *p = getPlayer(player);
     int die;
 
-    printf("  %s is doing an experiment in %s...\n", p->name, smmObj_getBoardName(p->position));
-    p->energy -= smmObj_getBoardEnergy(p->position);
+    printf("  %s is doing an experiment in %s...\n", p->name, nodeName(p->position));
+    p->energy -= nodeEnergy(p->position);
     die = rolldie(player);
     printf("  die : %i (success if %i or more)\n", die, EXP_SUCCESS_DIE);
 
@@ -281,15 +288,15 @@ void actionNode(int player)
     player_t   *p = getPlayer(player);
     int         type; // 지금 플레이어가 있는 칸의 유형 (type 값)
     int         pos    = p->position;
-    char       *name   = smmObj_getBoardName(pos);
-    int         credit = smmObj_getBoardCredit(pos);
-    int         energy = smmObj_getBoardEnergy(pos);
+    char       *name   = nodeName(pos);
+    int         credit = nodeCredit(pos);
+    int         energy = nodeEnergy(pos);
     foodCard_t *food;
     smmGrade_e  grade;
     char        c;
     int         k;
 
-    type = smmObj_getBoardType(pos);
+    type = nodeType(pos);
     printf("  -> %s arrived at %s (%s)\n", p->name, name, smmObj_getNodeName(type));
 
 
@@ -336,14 +343,14 @@ void actionNode(int player)
         case smmNode_gotoLab:
             for (k = 0; k < board_nr; k++)
             {
-                if (smmObj_getBoardType(k) == smmNode_laboratory)
+                if (nodeType(k) == smmNode_laboratory)
                     break;
             }
             if (k < board_nr)
             {
                 p->position = k;
                 p->flag_experiment = 1;
-                printf("  %s goes to the laboratory (%s) for an experiment.\n", p->name, smmObj_getBoardName(k));
+                printf("  %s goes to the laboratory (%s) for an experiment.\n", p->name, nodeName(k));
             }
             break;
 
@@ -401,7 +408,8 @@ int main(int argc, const char * argv[]) {
     while (fscanf(fp, "%199s %d %d %d", name, &type, &credit, &energy) == 4) //read a node parameter set
     {
         //store the parameter set
-        smmObj_genNode(name, type, credit, energy);
+        void* boardObj = smmObj_genNodeGradeObj(name, type, credit, energy, 0);
+        smmdb_addTail(LISTNO_NODE, boardObj);
         board_nr++;
     }
     fclose(fp);
@@ -486,7 +494,7 @@ int main(int argc, const char * argv[]) {
         //4-1. initial printing
         printPlayerStatus();
         pos = player[turn].position;
-        printf(" [%s's turn] (at %s)\n", player[turn].name, smmObj_getBoardName(pos));
+        printf(" [%s's turn] (at %s)\n", player[turn].name, nodeName(pos));
         
         //4-2. die rolling (if not in experiment)
         if (player[turn].flag_experiment == 1)

@@ -31,13 +31,13 @@ typedef enum smmGrade {
 } smmGrade_e;
 
 //object generation
-void smmObj_genNode(char* name, int type, int credit, int energy);
+void* smmObj_genNodeGradeObj(char* name, int type, int credit, int energy, int grade);
 
 //member retrieving
-char* smmObj_getBoardName(int idx);
-int smmObj_getBoardType(int idx);
-int smmObj_getBoardCredit(int idx);
-int smmObj_getBoardEnergy(int idx);
+char* smmObj_getBoardName(void *ptr);
+int smmObj_getBoardType(void *ptr);
+int smmObj_getBoardCredit(void *ptr);
+int smmObj_getBoardEnergy(void *ptr);
 
 //element to string
 char* smmObj_getNodeName(int type);

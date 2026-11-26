@@ -8,6 +8,7 @@
 #include "smm_common.h"
 #include "smm_object.h"
 #include <string.h>
+#include <stdlib.h>
 
 #define MAX_NODETYPE    7
 #define MAX_GRADE       9
@@ -65,39 +66,49 @@ typedef struct {
     int type;
     int credit;
     int energy;
-} smmObj_node_t;
+    int grade;
+} smmObj_nodeGrade_t;
 
+#if 0
 smmObj_node_t smmObj_boardNode[MAX_NODE];
+#endif
+
 static int board_nr=0;
 
 //object generation
-void smmObj_genNode(char* name, int type, int credit, int energy)
+void* smmObj_genNodeGradeObj(char* name, int type, int credit, int energy, int grade)
 {
-    strcpy(&smmObj_boardNode[board_nr].name[0], name);
-    smmObj_boardNode[board_nr].type = type;
-    smmObj_boardNode[board_nr].credit = credit;
-    smmObj_boardNode[board_nr].energy = energy;
+    smmObj_nodeGrade_t* ptr = malloc(sizeof(smmObj_nodeGrade_t));
 
-    board_nr++;
+    strcpy(&ptr->name[0], name);
+    ptr->type = type;
+    ptr->credit = credit;
+    ptr->energy = energy;
+    ptr->grade = grade;
+
+    return ptr;
 }
-
 
 //member retrieving
-char* smmObj_getBoardName(int idx)
+char* smmObj_getBoardName(void *ptr)
 {
-    return &smmObj_boardNode[idx].name[0];
+    smmObj_nodeGrade_t* oPtr = ptr;
+    return &oPtr->name[0];
 }
-int smmObj_getBoardType(int idx)
+int smmObj_getBoardType(void *ptr)
 {
-    return smmObj_boardNode[idx].type;
+    smmObj_nodeGrade_t* oPtr = ptr;
+    return oPtr->type;
 }
-int smmObj_getBoardCredit(int idx)
+int smmObj_getBoardCredit(void *ptr)
 {
-    return smmObj_boardNode[idx].credit;
+    smmObj_nodeGrade_t* oPtr = ptr;
+    return oPtr->credit;
 }
-int smmObj_getBoardEnergy(int idx)
+int smmObj_getBoardEnergy(void *ptr)
 {
-    return smmObj_boardNode[idx].energy;
+    smmObj_nodeGrade_t* oPtr = ptr;
+    return oPtr->energy;
 }
 
 
