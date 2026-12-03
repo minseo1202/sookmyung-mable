@@ -69,20 +69,6 @@ static int   nodeEnergy(int idx) { return smmObj_getBoardEnergy(smmdb_getData(LI
 // ==============================================================================
 
 
-//function prototypes
-#if 0
-int isGraduated(void); //check if any player is graduated
-void generatePlayers(int n, int initEnergy); //generate a new player
-void printGrades(int player); //print grade history of the player
-void goForward(int player, int step); //make player go "step" steps on the board (check if player is graduated)
-void printPlayerStatus(void); //print all player status at the beginning of each turn
-float calcAverageGrade(int player); //calculate average grade of the player
-smmGrade_e takeLecture(int player, char *lectureName, int credit); //take the lecture (insert a grade of the player)
-void* findGrade(int player, char *lectureName); //find the grade from the player's grade history
-void printGrades(int player); //print all the grade history of the player
-#endif
-
-
 void generatePlayers(int n, int initEnergy)
 {
     int i;
@@ -104,16 +90,10 @@ void generatePlayers(int n, int initEnergy)
 
 int rolldie(int player)
 {
-    char c;
-    printf(" Press any key to roll a die (press g to see grade): ");
-    c = getchar();
+    printf(" Press any key to roll a die: ");
+    getchar();
     fflush(stdin);
-    
-#if 0
-    if (c == 'g')
-        printGrades(player);
-#endif
-    
+
     return (rand()%MAX_DIE + 1);
 }
 
@@ -408,7 +388,7 @@ int main(int argc, const char * argv[]) {
     while (fscanf(fp, "%199s %d %d %d", name, &type, &credit, &energy) == 4) //read a node parameter set
     {
         //store the parameter set
-        void* boardObj = smmObj_genNodeGradeObj(name, type, credit, energy, 0);
+        void* boardObj = smmObj_genNodeGradeObj(name, type, credit, energy);
         smmdb_addTail(LISTNO_NODE, boardObj);
         board_nr++;
     }
