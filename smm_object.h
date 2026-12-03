@@ -32,12 +32,27 @@ typedef enum smmGrade {
 
 //object generation
 void* smmObj_genNodeGradeObj(char* name, int type, int credit, int energy);
+void* smmObj_genFoodCardObj(char* name, int energy);
+void* smmObj_genFestCardObj(char* text);
+void* smmObj_genGradeRecordObj(char* name, int credit, smmGrade_e grade);
 
-//member retrieving
+//member retrieving : board node
 char* smmObj_getBoardName(void *ptr);
 int smmObj_getBoardType(void *ptr);
 int smmObj_getBoardCredit(void *ptr);
 int smmObj_getBoardEnergy(void *ptr);
+
+//member retrieving : food card
+char* smmObj_getFoodName(void *ptr);
+int smmObj_getFoodEnergy(void *ptr);
+
+//member retrieving : festival card
+char* smmObj_getFestText(void *ptr);
+
+//member retrieving : 수강 이력 (grade record)
+char* smmObj_getGradeRecName(void *ptr);
+int smmObj_getGradeRecCredit(void *ptr);
+smmGrade_e smmObj_getGradeRecGrade(void *ptr);
 
 //element to string
 char* smmObj_getNodeName(int type);

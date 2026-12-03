@@ -25,19 +25,6 @@ static int festival_nr;
 // ===================== [추가 1] 상수 / 자료형 / 전역 변수 =====================
 #define GRADE_NUM           9       // 성적 종류 수 (A+ ~ C-)
 
-// 음식카드 1장
-typedef struct {
-    char name[MAX_CHARNAME];
-    int  energy;
-} foodCard_t;
-
-// 수강 기록 1개 (플레이어별 성적 목록에 저장)
-typedef struct {
-    char        name[MAX_CHARNAME];
-    int         credit;
-    smmGrade_e  grade;
-} gradeRecord_t;
-
 // 플레이어 1명
 typedef struct {
     char name[MAX_CHARNAME];
@@ -87,11 +74,22 @@ void generatePlayers(int n, int initEnergy)
 }
 
 
+void printGrades(int player);   // 아래에 정의됨 (주사위 굴리는 시점에서 'g' 입력 시 성적 출력에 사용)
+
 int rolldie(int player)
 {
-    printf(" Press any key to roll a die: ");
-    getchar();
-    fflush(stdin);
+    char c;
+
+    do
+    {
+        printf(" Press any key to roll a die (press g to see grade): ");
+        c = getchar();
+        fflush(stdin);
+
+        if (c == 'g' || c == 'G')
+            printGrades(player);
+    }
+    while (c == 'g' || c == 'G');
 
     return (rand()%MAX_DIE + 1);
 }
@@ -111,13 +109,13 @@ static float gradePoint(smmGrade_e g)
 void* findGrade(int player, char *lectureName)
 {
     int list_nr = LISTNO_OFFSET_GRADE + player;   // 플레이어마다 성적 목록이 따로 있음
-    gradeRecord_t *rec;
+    void *rec;
     int i;
 
     for (i = 0; i < smmdb_len(list_nr); i++)
     {
-        rec = (gradeRecord_t*)smmdb_getData(list_nr, i);
-        if (rec != NULL && strcmp(rec->name, lectureName) == 0)
+        rec = smmdb_getData(list_nr, i);
+        if (rec != NULL && strcmp(smmObj_getGradeRecName(rec), lectureName) == 0)
             return rec;
     }
     return NULL;
@@ -126,19 +124,8 @@ void* findGrade(int player, char *lectureName)
 // 수강: 성적을 랜덤으로 정해 기록에 넣고, 학점을 더함
 smmGrade_e takeLecture(int player, char *lectureName, int credit)
 {
-    gradeRecord_t *rec = (gradeRecord_t*)malloc(sizeof(gradeRecord_t));
     smmGrade_e grade = (smmGrade_e)(rand() % GRADE_NUM);
-
-    if (rec == NULL)
-    {
-        printf("[ERROR] takeLecture() : memory allocation failed\n");
-        return grade;
-    }
-
-    strncpy(rec->name, lectureName, MAX_CHARNAME - 1);
-    rec->name[MAX_CHARNAME - 1] = '\0';
-    rec->credit = credit;
-    rec->grade  = grade;
+    void *rec = smmObj_genGradeRecordObj(lectureName, credit, grade);
 
     smmdb_addTail(LISTNO_OFFSET_GRADE + player, rec);
     getPlayer(player)->credit += credit;
@@ -150,16 +137,16 @@ smmGrade_e takeLecture(int player, char *lectureName, int credit)
 float calcAverageGrade(int player)
 {
     int list_nr = LISTNO_OFFSET_GRADE + player;
-    gradeRecord_t *rec;
+    void *rec;
     float sum = 0.0f;
     int   credits = 0;
     int   i;
 
     for (i = 0; i < smmdb_len(list_nr); i++)
     {
-        rec = (gradeRecord_t*)smmdb_getData(list_nr, i);
-        sum     += gradePoint(rec->grade) * rec->credit;
-        credits += rec->credit;
+        rec = smmdb_getData(list_nr, i);
+        sum     += gradePoint(smmObj_getGradeRecGrade(rec)) * smmObj_getGradeRecCredit(rec);
+        credits += smmObj_getGradeRecCredit(rec);
     }
     if (credits == 0)
         return 0.0f;
@@ -169,7 +156,7 @@ float calcAverageGrade(int player)
 void printGrades(int player)
 {
     int list_nr = LISTNO_OFFSET_GRADE + player;
-    gradeRecord_t *rec;
+    void *rec;
     int i;
 
     printf("---- %s's grade history ----\n", getPlayer(player)->name);
@@ -177,8 +164,8 @@ void printGrades(int player)
         printf(" (no lecture taken yet)\n");
     for (i = 0; i < smmdb_len(list_nr); i++)
     {
-        rec = (gradeRecord_t*)smmdb_getData(list_nr, i);
-        printf(" %i. %s (credit:%i) : %s\n", i + 1, rec->name, rec->credit, smmObj_getGradeName(rec->grade));
+        rec = smmdb_getData(list_nr, i);
+        printf(" %i. %s (credit:%i) : %s\n", i + 1, smmObj_getGradeRecName(rec), smmObj_getGradeRecCredit(rec), smmObj_getGradeName(smmObj_getGradeRecGrade(rec)));
     }
     printf(" total credit : %i, average grade : %.2f\n", getPlayer(player)->credit, calcAverageGrade(player));
 }
@@ -271,9 +258,9 @@ void actionNode(int player)
     char       *name   = nodeName(pos);
     int         credit = nodeCredit(pos);
     int         energy = nodeEnergy(pos);
-    foodCard_t *food;
+    void       *food;
     smmGrade_e  grade;
-    char        c;
+    char        answer[MAX_CHARNAME];
     int         k;
 
     type = nodeType(pos);
@@ -293,10 +280,17 @@ void actionNode(int player)
             }
             else
             {
-                printf("  Take this lecture? (credit:%i, energy:%i)  y: take / other: drop : ", credit, energy);
-                scanf(" %c", &c);
+                printf("  Lecture %s (credit:%i, energy:%i) starts! are you going to join? or drop? : ", name, credit, energy);
+                scanf("%199s", answer);
                 fflush(stdin);
-                if (c == 'y' || c == 'Y')
+                while (strcmp(answer, "join") != 0 && strcmp(answer, "drop") != 0)
+                {
+                    printf("  invalid input! input \"drop\" or \"join\"! : ");
+                    scanf("%199s", answer);
+                    fflush(stdin);
+                }
+
+                if (strcmp(answer, "join") == 0)
                 {
                     p->energy -= energy;
                     grade = takeLecture(player, name, credit);
@@ -338,16 +332,16 @@ void actionNode(int player)
         case smmNode_foodChance:
             if (food_nr > 0)
             {
-                food = (foodCard_t*)smmdb_getData(LISTNO_FOODCARD, rand() % food_nr);
-                p->energy += food->energy;
-                printf("  Food card : %s !  energy %+i (now %i)\n", food->name, food->energy, p->energy);
+                food = smmdb_getData(LISTNO_FOODCARD, rand() % food_nr);
+                p->energy += smmObj_getFoodEnergy(food);
+                printf("  Food card : %s !  energy %+i (now %i)\n", smmObj_getFoodName(food), smmObj_getFoodEnergy(food), p->energy);
             }
             break;
 
         case smmNode_festival:
             if (festival_nr > 0)
             {
-                printf("  Festival mission : %s\n", (char*)smmdb_getData(LISTNO_FESTCARD, rand() % festival_nr));
+                printf("  Festival mission : %s\n", smmObj_getFestText(smmdb_getData(LISTNO_FESTCARD, rand() % festival_nr)));
             }
             break;
 
@@ -367,8 +361,7 @@ int main(int argc, const char * argv[]) {
     int energy;
     int pos = 0;
     int turn = 0;
-    int i;
-    
+
     board_nr = 0;
     food_nr = 0;
     festival_nr = 0;
@@ -409,12 +402,8 @@ int main(int argc, const char * argv[]) {
     while (fscanf(fp, "%199s %d", name, &energy) == 2) //read a food parameter set
     {
         //store the parameter set
-        foodCard_t *food = (foodCard_t*)malloc(sizeof(foodCard_t));
-        if (food == NULL)
-            break;
-        strcpy(food->name, name);
-        food->energy = energy;
-        smmdb_addTail(LISTNO_FOODCARD, food);
+        void* foodObj = smmObj_genFoodCardObj(name, energy);
+        smmdb_addTail(LISTNO_FOODCARD, foodObj);
         printf(" => %i. %s, charge:%i\n", food_nr, name, energy);
         food_nr++;
     }
@@ -434,11 +423,8 @@ int main(int argc, const char * argv[]) {
     while (fscanf(fp, "%199s", name) == 1) //read a festival card string
     {
         //store the parameter set
-        char *fest = (char*)malloc(MAX_CHARNAME);
-        if (fest == NULL)
-            break;
-        strcpy(fest, name);
-        smmdb_addTail(LISTNO_FESTCARD, fest);
+        void* festObj = smmObj_genFestCardObj(name);
+        smmdb_addTail(LISTNO_FESTCARD, festObj);
         printf(" => %i. %s\n", festival_nr, name);
         festival_nr++;
     }
@@ -500,8 +486,7 @@ int main(int argc, const char * argv[]) {
     }
     
     printf("\n******** GAME OVER : %s graduated! ********\n", player[turn].name);
-    for (i = 0; i < player_nr; i++)
-        printGrades(i);
+    printGrades(turn);   // 명세서: 졸업한 플레이어의 수강 강의 이름/학점/성적만 출력
     
     return 0;
 }
