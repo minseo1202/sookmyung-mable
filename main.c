@@ -23,9 +23,6 @@ static int festival_nr;
 
 
 // ===================== [추가 1] 상수 / 자료형 / 전역 변수 =====================
-// ※ 명세서 2쪽에서 확인 후 고칠 값 (지금은 임시값)
-#define INITENERGY          100     // 시작 에너지
-#define EXP_SUCCESS_DIE     4       // 실험 성공 기준 주사위 값
 #define GRADE_NUM           9       // 성적 종류 수 (A+ ~ C-)
 
 // 음식카드 1장
@@ -48,6 +45,7 @@ typedef struct {
     int  energy;
     int  position;
     int  flag_experiment;   // 1이면 실험 중
+    int  exp_threshold;     // 실험 성공 기준 주사위 값 (실험실 입장 시 1~6 랜덤 지정)
     int  flag_graduate;     // 1이면 졸업
 } player_t;
 
@@ -83,6 +81,7 @@ void generatePlayers(int n, int initEnergy)
         //
         fflush(stdin);
         player[i].flag_experiment = 0;
+        player[i].exp_threshold = 0;
         player[i].flag_graduate = 0;
     }
 }
@@ -224,6 +223,7 @@ void goForward(int player, int step)
     for (i = 0; i < step; i++)
     {
         p->position = (p->position + 1) % board_nr;   // 마지막 칸 다음은 첫 칸
+        printf("    passing %s\n", nodeName(p->position));   // 거치는 칸 이름 전부 출력
 
         if (p->position == 0)
         {
@@ -249,9 +249,9 @@ static void doExperiment(int player)
     printf("  %s is doing an experiment in %s...\n", p->name, nodeName(p->position));
     p->energy -= nodeEnergy(p->position);
     die = rolldie(player);
-    printf("  die : %i (success if %i or more)\n", die, EXP_SUCCESS_DIE);
+    printf("  die : %i (success if %i or more)\n", die, p->exp_threshold);
 
-    if (die >= EXP_SUCCESS_DIE)
+    if (die >= p->exp_threshold)
     {
         p->flag_experiment = 0;
         printf("  Experiment success! %s can move from the next turn.\n", p->name);
@@ -330,7 +330,8 @@ void actionNode(int player)
             {
                 p->position = k;
                 p->flag_experiment = 1;
-                printf("  %s goes to the laboratory (%s) for an experiment.\n", p->name, nodeName(k));
+                p->exp_threshold = rand() % MAX_DIE + 1;   // 실험 성공 기준: 1~6 랜덤 지정
+                printf("  %s goes to the laboratory (%s) for an experiment. (success if %i or more)\n", p->name, nodeName(k), p->exp_threshold);
             }
             break;
 
@@ -464,7 +465,7 @@ int main(int argc, const char * argv[]) {
         fflush(stdin);
     }
     while (player_nr < 1 || player_nr > MAX_PLAYER);
-    generatePlayers(player_nr, INITENERGY);
+    generatePlayers(player_nr, nodeEnergy(0));   // 시작 에너지 = 집 노드의 보충 에너지
     
     //3. SM Marble game starts ---------------------------------------------------------------------------------
     while (isGraduated() == 0) //is anybody graduated?
